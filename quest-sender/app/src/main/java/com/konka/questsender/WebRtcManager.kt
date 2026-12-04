@@ -1,6 +1,11 @@
 package com.konka.questsender
 
 import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioPlaybackCaptureConfiguration
+import android.media.AudioRecord
+import org.webrtc.audio.JavaAudioDeviceModule
 import android.util.Log
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -30,6 +35,12 @@ class WebRtcManager(
     private var ws: WebSocket? = null
     private var eglBase: EglBase? = null
 
+    @Volatile private var playback: AudioRecord? = null
+    private val silence = ByteArray(960)
+    private val audioDevice: JavaAudioDeviceModule
+    private var audioTrack: AudioTrack? = null
+    private var audioSource: AudioSource? = null
+
     init {
         val initOpts = PeerConnectionFactory.InitializationOptions.builder(context)
             .setEnableInternalTracer(false)
@@ -37,7 +48,28 @@ class WebRtcManager(
         PeerConnectionFactory.initialize(initOpts)
 
         eglBase = EglBase.create()
+        audioDevice = JavaAudioDeviceModule.builder(context)
+            .setInputSampleRate(48000)
+            .setUseHardwareAcousticEchoCanceler(false)
+            .setUseHardwareNoiseSuppressor(false)
+            .setAudioBufferCallback { buffer, _, _, _, _, _ ->
+                // WebRTC supplies a silent 10 ms buffer with hardware recording disabled.
+                buffer.clear()
+                // Playback capture clocks the 48 kHz mono stream. Never forward
+                // samples from a hardware input, even on short reads.
+                while (buffer.hasRemaining()) {
+                    buffer.put(silence, 0, minOf(buffer.remaining(), silence.size))
+                }
+                buffer.clear()
+                val count = playback?.read(buffer, buffer.capacity(), AudioRecord.READ_BLOCKING) ?: 0
+                if (count <= 0) android.os.SystemClock.sleep(10)
+                buffer.rewind()
+                System.nanoTime()
+            }
+            .createAudioDeviceModule()
+        audioDevice.setAudioRecordEnabled(false)
         factory = PeerConnectionFactory.builder()
+            .setAudioDeviceModule(audioDevice)
             .setOptions(PeerConnectionFactory.Options())
             .setVideoEncoderFactory(DefaultVideoEncoderFactory(eglBase!!.eglBaseContext, true, false))
             .setVideoDecoderFactory(DefaultVideoDecoderFactory(eglBase!!.eglBaseContext))
@@ -46,13 +78,50 @@ class WebRtcManager(
 
     private var textureHelper: SurfaceTextureHelper? = null
 
-    fun start(capturer: VideoCapturer) {
+    private fun addPlayback(capturer: ScreenCapturer) {
+        if (android.os.Build.VERSION.SDK_INT < 29 ||
+            context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            listener.onState("Нет разрешения на звук. Передаётся только видео.")
+            return
+        }
+        try {
+            val config = AudioPlaybackCaptureConfiguration.Builder(requireNotNull(capturer.mediaProjection))
+                .addMatchingUsage(AudioAttributes.USAGE_GAME)
+                .addMatchingUsage(AudioAttributes.USAGE_MEDIA)
+                .addMatchingUsage(AudioAttributes.USAGE_UNKNOWN)
+                .build()
+            val format = AudioFormat.Builder()
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(48000)
+                .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+                .build()
+            playback = AudioRecord.Builder()
+                .setAudioPlaybackCaptureConfig(config)
+                .setAudioFormat(format)
+                .setBufferSizeInBytes(9600)
+                .build()
+            playback!!.startRecording()
+            val constraints = MediaConstraints()
+            for (key in listOf("googEchoCancellation", "googNoiseSuppression", "googAutoGainControl")) {
+                constraints.mandatory.add(MediaConstraints.KeyValuePair(key, "false"))
+            }
+            audioSource = factory.createAudioSource(constraints)
+            audioTrack = factory.createAudioTrack("101", audioSource!!)
+            pc!!.addTrack(audioTrack!!, listOf("stream0"))
+        } catch (e: RuntimeException) {
+            listener.onError("Захват звука недоступен: ${e.message}")
+        }
+    }
+
+    fun start(capturer: ScreenCapturer) {
 
 
         val sth = SurfaceTextureHelper.create("CaptureThread", eglBase!!.eglBaseContext)
         textureHelper = sth
         videoSource = factory.createVideoSource(true)
         capturer.initialize(sth, context, videoSource!!.capturerObserver)
+        videoSource!!.adaptOutputFormat(1280, 720, 30)
         capturer.startCapture(1280, 720, 30)
         videoTrack = factory.createVideoTrack("100", videoSource!!)
 
@@ -62,7 +131,8 @@ class WebRtcManager(
             override fun onIceConnectionChange(p0: PeerConnection.IceConnectionState?) {
                 listener.onState("ICE: $p0")
                 if (p0 == PeerConnection.IceConnectionState.CONNECTED) {
-                    listener.onState("Соединение с ТВ установлено — видеопоток идёт")
+                    listener.onState(if (audioTrack == null) "ТВ подключён. Захват звука недоступен."
+                                     else "ТВ подключён. Захват звука приложений включён.")
                 }
             }
             override fun onIceGatheringChange(p0: PeerConnection.IceGatheringState?) {}
@@ -86,7 +156,14 @@ class WebRtcManager(
             override fun onRenegotiationNeeded() {}
         })
 
-        pc!!.addTrack(videoTrack!!, listOf("stream0"))
+        val sender = pc!!.addTrack(videoTrack!!, listOf("stream0"))
+        val limits = sender.parameters
+        limits.encodings.forEach {
+            it.maxBitrateBps = 2500000
+            it.maxFramerate = 30
+        }
+        sender.setParameters(limits)
+        addPlayback(capturer)
         connectSignaling()
         listener.onState("Готов. Ожидание вызова от приёмника (webOS ТВ)…")
     }
@@ -187,6 +264,9 @@ class WebRtcManager(
     }
 
     fun close() {
+        playback?.let {
+            if (it.recordingState == AudioRecord.RECORDSTATE_RECORDING) it.stop()
+        }
         pc?.dispose()
         pc = null
         videoTrack?.dispose()
@@ -194,7 +274,12 @@ class WebRtcManager(
         videoSource?.dispose()
         videoSource = null
         textureHelper?.dispose()
+        audioTrack?.dispose()
+        audioSource?.dispose()
         factory.dispose()
+        audioDevice.release()
+        playback?.release()
+        playback = null
         eglBase?.release()
         ws?.close(1000, null)
         ws = null

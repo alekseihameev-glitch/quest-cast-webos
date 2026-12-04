@@ -1,14 +1,16 @@
 # Quest Cast for webOS
 
-Experimental screen sharing from Meta Quest 3S to a webOS TV on a local network. The Android sender captures the screen with MediaProjection. A PC pairs the devices. TVs with WebRTC receive video directly. Older TVs can display JPEG frames relayed by the PC.
+Experimental screen sharing from Meta Quest 3S to a webOS TV on a local network. The Android sender captures the screen with MediaProjection. A PC pairs the devices. WebRTC TVs receive video and Opus audio directly. Older TVs receive H.264 and AAC via an HLS relay on the PC.
 
-**Video only. Severe stuttering and freezes have been reported.** On webOS 2.2 a moving test pattern from a PC reached about 7 fps. End-to-end headset playback on that TV is still unverified. Performance measurements and bug reports are welcome.
+**Experimental 1.1.** Playback capture requires Android 10 or newer, recording permission and an app that allows capture. The headset microphone is disabled. PC test streams reached both TVs. Headset audio and sustained performance still need verification.
 
-## Что работает
+## Что проверено
 
-На Quest 3S и Konka Q55 удалось получить изображение 1280 × 720. В одном замере ТВ декодировал 30 кадров/с, но при использовании изображение сильно зависает. Причина пока неизвестна. На webOS 2.2 проверена только тестовая картинка через ПК, около 7 кадров/с. Звука нет в обоих режимах.
+В тесте с ПК Konka Q55 принимал H.264 и Opus. После начальных пропусков частота достигла 30 кадров/с. На webOS 2.2 плеер воспроизводил поток HLS с буфером около трёх секунд. В сегментах проверены 30 кадров/с и ненулевой аудиосигнал AAC. Зависания в играх и звук со шлема требуют отдельной проверки.
 
-Для запуска нужны отдельное приложение на шлеме, приёмник на ТВ и включённый ПК в той же сети. Сервер обслуживает одну пару устройств. Используйте доверенную домашнюю сеть. У сервера нет авторизации, сигнальные сообщения и JPEG передаются без шифрования. Ограничьте входящие соединения адресами своих устройств.
+На Quest разрешите запись звука и показ экрана. Приложение захватывает только разрешённый звук игр и медиа. При отказе в разрешении доступно видео. Если ТВ блокирует запуск воспроизведения, нажмите OK на пульте.
+
+Для запуска нужны отдельное приложение на шлеме, приёмник на ТВ и включённый ПК в той же сети. Сервер обслуживает одну пару устройств. Используйте доверенную домашнюю сеть. У сервера нет авторизации, сигнальные сообщения и HLS передаются без шифрования. Ограничьте входящие соединения адресами своих устройств.
 
 ## Запуск
 
@@ -39,7 +41,7 @@ adb install -r quest-sender/app/build/outputs/apk/debug/app-debug.apk
 ```sh
 ares-novacom -d tv --getkey
 ares-package receiver
-ares-install -d tv com.konka.q55.receiver_1.0.0_all.ipk
+ares-install -d tv com.konka.q55.receiver_1.1.0_all.ipk
 ares-launch -d tv com.konka.q55.receiver
 ```
 
@@ -64,6 +66,6 @@ $env:TV_IP = '192.168.1.20'
 ## Что предстоит доработать
 
 - Измерить задержку, потери и время декодирования в обоих режимах. Проверить частоту кадров в движении и восстановление после обрыва.
-- Добавить захват доступного звука приложений на Quest, передачу и синхронное воспроизведение на ТВ.
+- Проверить синхронизацию звука и видео в разных играх.
 
 В сообщении об ошибке укажите модель и версию системы ТВ и шлема, способ подключения и шаги для воспроизведения. Удалите из журналов сетевые адреса и коды сопряжения.

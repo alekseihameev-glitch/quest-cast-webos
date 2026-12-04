@@ -38,6 +38,10 @@ class MainActivity : Activity() {
         btnToggle.setOnClickListener {
             if (isCapturing) {
                 stopCapture()
+            } else if (Build.VERSION.SDK_INT >= 29 &&
+                checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 1002)
             } else {
                 startCapture()
             }
@@ -60,6 +64,11 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             // ignore
         }
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
+        if (code == 1002 && results.isNotEmpty()) startCapture()
     }
 
     private fun startCapture() {

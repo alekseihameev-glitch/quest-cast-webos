@@ -3,37 +3,49 @@
 <meta charset="utf-8">
 <title>Quest Cast Receiver</title>
 <style>
-body { margin:0; background:#090f19; color:white; font:36px Roboto,sans-serif; text-align:center }
-#message { position:absolute; top:40%; width:100% }
-canvas { position:absolute; top:0; left:0; width:100%; height:100% }
+body { margin:0; background:transparent; color:white; font:36px Roboto,sans-serif; text-align:center }
+#message { position:absolute; top:40%; width:100%; background:#162743 }
+video { position:absolute; top:0; left:0; width:100%; height:100% }
 </style>
-<canvas id="screen" width="1280" height="720"></canvas>
+<video id="player" autoplay playsinline></video>
 <div id="message"></div>
 <script>
+var player = document.getElementById('player');
 var message = document.getElementById('message');
-var ctx = document.getElementById('screen').getContext('2d');
-var frameCount = 0;
+var url, retry;
+function play() {
+  clearTimeout(retry);
+  if (!url) return;
+  message.textContent = 'Загрузка трансляции…';
+  player.src = url;
+  player.load();
+  player.play();
+}
+player.onplaying = function() {
+  clearTimeout(retry);
+  message.textContent = '';
+};
+player.onerror = player.onended = player.onwaiting = function() {
+  clearTimeout(retry);
+  if (url) retry = setTimeout(play, 10000);
+};
+document.onkeydown = function(e) { if (e.keyCode === 13) play(); };
 function connect() {
-  message.textContent = 'Подключение к ПК 192.168.1.10…';
+  message.textContent = 'Подключение к ПК…';
   var ws = new WebSocket('ws://192.168.1.10:8766');
   ws.onmessage = function(event) {
     if (event.data === 'READY') {
       message.textContent = 'В Quest Cast Sender нажмите «Начать трансляцию экрана».';
-      return;
+    } else {
+      url = event.data;
+      play();
     }
-    var image = new Image();
-    image.onload = function() {
-      if (ws.readyState !== 1) return;
-      ctx.drawImage(image, 0, 0, 1280, 720);
-      frameCount++;
-      message.textContent = '';
-      ws.send('next');
-    };
-    image.onerror = function() { ws.close(); };
-    image.src = 'data:image/jpeg;base64,' + event.data;
   };
   ws.onclose = function() {
-    ctx.clearRect(0, 0, 1280, 720);
+    url = null;
+    clearTimeout(retry);
+    player.removeAttribute('src');
+    player.load();
     message.textContent = 'Ожидание подключения к ПК…';
     setTimeout(connect, 3000);
   };

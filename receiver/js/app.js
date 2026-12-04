@@ -42,7 +42,15 @@
       ? 'hidden' : 'visible';
   }
 
-  video.addEventListener('playing', updateMenu);
+  video.addEventListener('playing', function () {
+    setStatus('Идёт трансляция', 'connected');
+  });
+  document.addEventListener('keydown', function (event) {
+    if (event.keyCode === 13 && video.srcObject && video.paused) {
+      event.preventDefault();
+      video.play().catch(function (err) { log(err.message); });
+    }
+  });
   document.addEventListener('keydown', function () {
     $('ui').style.visibility = 'visible';
     clearTimeout(menuTimer);
@@ -108,7 +116,7 @@
   function createPeerConnection() {
     pc = new RTCPeerConnection({ iceServers: CONFIG.iceServers });
 
-    // Приёмник запрашивает только видео-трек от отправителя.
+    pc.addTransceiver('audio', { direction: 'recvonly' });
     const transceiver = pc.addTransceiver('video', { direction: 'recvonly' });
     if (transceiver.setCodecPreferences && RTCRtpReceiver.getCapabilities) {
       const codecs = RTCRtpReceiver.getCapabilities('video').codecs;
@@ -131,22 +139,21 @@
     pc.onconnectionstatechange = function () {
       if (!pc) return;
       log('Connection: ' + pc.connectionState);
-      if (pc.connectionState === 'connected') {
+      if (pc.connectionState === 'connected' && !video.paused) {
         setStatus('Идёт трансляция', 'connected');
       } else if (pc.connectionState === 'failed' || pc.connectionState === 'disconnected') {
         setStatus('Соединение потеряно', 'error');
       }
     };
 
+    const stream = new MediaStream();
     pc.ontrack = function (e) {
-      log('Получен трек: ' + e.track.kind);
-      if (e.track.kind === 'video') {
-        video.srcObject = e.streams[0];
-        video.play().catch(function () {
-          // ТВ может требовать действия пользователя перед воспроизведением звука.
-        });
-        setStatus('Идёт трансляция', 'connected');
-      }
+      stream.addTrack(e.track);
+      if (video.srcObject !== stream) video.srcObject = stream;
+      video.muted = false;
+      video.play().catch(function () {
+        setStatus('Нажмите OK для воспроизведения со звуком', 'idle');
+      });
     };
 
     return pc;

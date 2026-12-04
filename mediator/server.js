@@ -46,7 +46,10 @@ wss.on('connection', function (ws) {
 
     if (msg.role) {
       ws.role = msg.role;
-      if (msg.role === 'receiver') receiver = ws;
+      if (msg.role === 'receiver') {
+        receiver = ws;
+        pendingOffer = null;
+      }
       if (msg.role === 'sender') sender = ws;
       console.log('[connect]', msg.role, 'joined');
 
@@ -58,6 +61,7 @@ wss.on('connection', function (ws) {
       }
     }
 
+    if (ws !== receiver && ws !== sender) return;
     relay(ws, msg);
 
     // Запоминаем последний offer от приёмника для pozdnje подключившихся отправителей.
@@ -68,9 +72,10 @@ wss.on('connection', function (ws) {
 
   ws.on('close', function () {
     console.log('[disconnect]', ws.role || '?');
-    if (ws.role === 'receiver') {
+    if (ws === receiver) {
+      pendingOffer = null;
       receiver = null;
-    } else if (ws.role === 'sender') {
+    } else if (ws === sender) {
       sender = null;
       // Отправитель ушёл — закрываем сеанс приёмника.
       if (receiver && receiver.readyState === WebSocket.OPEN) {
