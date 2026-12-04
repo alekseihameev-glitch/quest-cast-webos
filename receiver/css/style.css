@@ -1,0 +1,196 @@
+/* Quest Cast Receiver — стили под webOS TV (Konka q55, 1920x1080) */
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: #000;
+  color: #fff;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+  overflow: hidden;
+}
+
+.tv-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+#receiverVideo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  display: block;
+}
+
+.ui-overlay {
+  position: absolute;
+  bottom: 60px;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 0 40px;
+  pointer-events: none;
+}
+
+.status {
+  pointer-events: auto;
+  font-size: 30px;
+  font-weight: 600;
+  padding: 18px 40px;
+  border-radius: 14px;
+  background: rgba(20, 20, 20, 0.85);
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(6px);
+  text-align: center;
+  min-width: 520px;
+}
+
+.status.idle { border-color: rgba(100, 180, 255, 0.4); color: #aecbff; }
+.status.calling { border-color: rgba(255, 200, 80, 0.6); color: #ffd98a; animation: pulse 2s infinite; }
+.status.connected { border-color: rgba(80, 220, 140, 0.6); color: #9df2c4; }
+.status.error { border-color: rgba(255, 90, 90, 0.7); color: #ff9a9a; }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+.info {
+  pointer-events: none;
+  font-size: 22px;
+  color: #bbb;
+  text-align: center;
+}
+
+.controls {
+  pointer-events: auto;
+  display: flex;
+  gap: 24px;
+  margin-top: 10px;
+}
+
+button {
+  font-size: 26px;
+  font-weight: 600;
+  padding: 20px 56px;
+  border-radius: 12px;
+  border: none;
+  background: #2a2a2a;
+  color: #fff;
+  cursor: pointer;
+  min-width: 260px;
+}
+
+button:focus {
+  outline: 4px solid #4a90e2;
+  outline-offset: 4px;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  background: #1a1a1a;
+  color: #666;
+}
+
+button#btnStart:not(:disabled) {
+  background: linear-gradient(180deg, #3a6ea5 0%, #2a4e70 100%);
+  border: 1px solid #5a8fcc;
+}
+
+button#btnStop:not(:disabled) {
+  background: linear-gradient(180deg, #8a2a2a 0%, #5a1a1a 100%);
+  border: 1px solid #aa4a4a;
+}
+
+.pairing {
+  pointer-events: auto;
+  font-size: 22px;
+  color: #ccc;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  padding: 24px 40px;
+  background: rgba(20, 20, 20, 0.8);
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(6px);
+  min-width: 640px;
+}
+
+.pairing-label { font-weight: 600; color: #fff; }
+
+input {
+  font-size: 22px;
+  padding: 14px 20px;
+  border-radius: 8px;
+  border: 1px solid #444;
+  background: #111;
+  color: #fff;
+  width: 460px;
+  text-align: center;
+}
+
+input:focus { outline: 2px solid #4a90e2; border-color: #4a90e2; }
+
+.device-info { font-size: 18px; color: #999; margin-top: 6px; }
+
+.hidden { display: none !important; }
+
+/* Подсказка управления пультом */
+.hint {
+  position: absolute;
+  bottom: 16px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 18px;
+  color: #777;
+  pointer-events: none;
+}
+
+.qr-card {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 20px;
+  background: rgba(20, 20, 20, 0.85);
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(6px);
+  min-width: 320px;
+}
+
+.qr-label {
+  font-size: 20px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.qr-img {
+  width: 220px;
+  height: 220px;
+  background: #fff;
+  border-radius: 8px;
+  padding: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.qr-fallback {
+  font-size: 16px;
+  color: #ff9a9a;
+  text-align: center;
+  max-width: 260px;
+}

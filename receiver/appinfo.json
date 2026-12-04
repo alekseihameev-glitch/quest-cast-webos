@@ -1,0 +1,11 @@
+{
+  "id": "com.konka.q55.receiver",
+  "version": "1.0.0",
+  "vendor": "Quest Cast",
+  "title": "Quest Cast Receiver",
+  "icon": "icon.png",
+  "main": "index.html",
+  "type": "web",
+  "privileges": ["Internet", "WebApp", "Media"],
+  "splashScreen": "splash.png"
+}

@@ -1,0 +1,4 @@
+aiortc==1.17.2
+websockets==17.4
+pillow==13.0.0
+numpy==2.5.5

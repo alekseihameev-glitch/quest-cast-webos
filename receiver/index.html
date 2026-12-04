@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quest Cast Receiver — Konka q55 webOS</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="tv-container">
+    <video id="receiverVideo" autoplay playsinline muted></video>
+
+    <div id="ui" class="ui-overlay">
+      <div id="status" class="status idle">Готов к приёму... Ожидание звонка от отправителя.</div>
+      <div id="info" class="info"></div>
+
+      <div class="controls">
+        <button id="btnStart">Начать приём</button>
+        <button id="btnStop" disabled>Остановить</button>
+      </div>
+
+      <div id="pairing" class="pairing">
+        <div class="pairing-label">Сигнальный сервер:</div>
+        <input id="wsUrl" type="text" placeholder="ws://&lt;IP ПК&gt;:8765">
+        <div id="deviceInfo" class="device-info">ТВ IP: <span id="tvIp">—</span>  |  Сервер: <span id="serverUrl">—</span></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>

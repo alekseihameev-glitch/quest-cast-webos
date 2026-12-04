@@ -1,0 +1,11 @@
+node_modules/
+.gradle/
+build/
+local.properties
+*.apk
+*.ipk
+*.jks
+*.keystore
+.env
+.venv/
+__pycache__/
